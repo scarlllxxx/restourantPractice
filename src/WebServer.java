@@ -11,6 +11,10 @@ public class WebServer {
     static Restaurant restaurant;
     public static void main(String[] args) throws Exception {
         restaurant = Restaurant.load(DATA);
+        if (restaurant.products().isEmpty()) {
+            DemoData.seed(restaurant);
+            restaurant.save(DATA);
+        }
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 8080), 0);
         server.createContext("/", WebServer::handle);
         server.start();
