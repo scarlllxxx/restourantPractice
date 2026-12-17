@@ -1,3 +1,5 @@
+const icons=['◫','▤','⇥','☷','▧','⊘','✦','▣'];
+const descriptions=['Контролируйте запасы и работу кухни в одном месте.','Управляйте продуктами, остатками и сроками хранения.','Регистрируйте поступления и отслеживайте историю.','Управляйте блюдами и их составом.','Оформляйте заказы и отслеживайте списания.','Следите за недоступными блюдами.','Используйте продукты с истекающим сроком хранения.','Планируйте пополнение запасов.'];
 const pages=['Обзор','Склад','Поставки','Меню','Заказы','Стоп-лист','Горячие предложения','Закупки'];
 let state, page=0;
 const $=id=>document.getElementById(id);
@@ -12,8 +14,8 @@ const form=(endpoint,fields,list=null,hours=false)=>'<form data-endpoint="'+endp
 const stock=()=>table(['Продукт','Количество','Годен до','Осталось, ч','Статус'],state.stock.map(s=>[name(s.batch.productId),s.batch.quantity,s.batch.expiresAt.replace('T',' ').slice(0,16),Math.max(0,s.remainingHours),({OK:'В норме',EXPIRING:'Истекает',EXPIRED:'Просрочен'})[s.status]]));
 const recipe=d=>Object.entries(d.recipe).map(([id,q])=>name(id)+': '+q).join(', ');
 function render(){
- $('title').textContent=pages[page];
- $('nav').innerHTML=pages.map((p,i)=>'<button data-page="'+i+'" class="'+(i===page?'active':'')+'">'+p+'</button>').join('');
+ $('title').textContent=pages[page]; $('subtitle').textContent=descriptions[page];
+ $('nav').innerHTML=pages.map((p,i)=>'<button data-page="'+i+'" class="'+(i===page?'active':'')+'"><span class="nav-icon">'+icons[i]+'</span><span>'+p+'</span></button>').join('');
  let html='';
  switch(page){
  case 0:
@@ -27,11 +29,11 @@ function render(){
  case 7:html=article('Необходимые закупки',table(['Продукт','Доступно','Закупить'],state.purchases.map(p=>[p.product.name,p.available,p.recommended])));break;
  }
  $('content').innerHTML=html;
- document.querySelectorAll('td').forEach(td=>{if(['Просрочен','Стоп-лист'].includes(td.textContent))td.className='bad';if(td.textContent==='Истекает')td.className='warn';if(['В норме','Доступно'].includes(td.textContent))td.className='ok'});
+ document.querySelectorAll('td').forEach(td=>{if(['Просрочен','Стоп-лист'].includes(td.textContent))td.className='bad';if(td.textContent==='Истекает')td.className='warn';if(['В норме','Доступно'].includes(td.textContent))td.className='ok';if(['bad','warn','ok'].includes(td.className)){const badge=document.createElement('span');badge.className='status '+td.className;badge.textContent=td.textContent;td.replaceChildren(badge)}});
 }
 async function refresh(){const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('Не удалось загрузить данные');state=await r.json();render()}
 function notice(message,error=false){$('notice').textContent=message;$('notice').className=error?'bad':'ok'}
-$('nav').onclick=e=>{if(e.target.dataset.page!==undefined){page=Number(e.target.dataset.page);notice('');render()}};
+$('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b){page=Number(b.dataset.page);notice('');render()}};
 $('refresh').onclick=()=>refresh().catch(e=>notice(e.message,true));
 $('content').onclick=e=>{const f=e.target.closest('form');if(!f)return;if(e.target.classList.contains('add'))f.querySelector('.lines').insertAdjacentHTML('beforeend',line(f.dataset.endpoint==='order'?state.dishes:state.products,f.dataset.endpoint==='delivery'));if(e.target.classList.contains('remove')&&f.querySelectorAll('.line').length>1)e.target.closest('.line').remove()};
 $('content').onsubmit=async e=>{e.preventDefault();const f=e.target;const button=f.querySelector('button:not([type])');button.disabled=true;try{const r=await fetch('/api/'+f.dataset.endpoint,{method:'POST',body:new URLSearchParams(new FormData(f))});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка');await refresh();notice('Данные сохранены')}catch(err){notice(err.message,true)}finally{button.disabled=false}};
